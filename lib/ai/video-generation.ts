@@ -2,6 +2,26 @@ import axios from 'axios'
 import FormData from 'form-data'
 import { env } from '@/config/env'
 
+// Image validation utility
+async function validateImageForAI(imageUrl: string): Promise<{ valid: boolean, error?: string }> {
+  try {
+    // Accept base64 images (data:image/...)
+    if (imageUrl.startsWith('data:image/')) {
+      return { valid: true }
+    }
+    
+    // Accept public URLs
+    if (imageUrl.startsWith('http')) {
+      return { valid: true }
+    }
+
+    // Reject blob URLs and other formats
+    return { valid: false, error: 'Image must be in base64 format or public URL' }
+  } catch (error) {
+    return { valid: false, error: 'Image validation failed' }
+  }
+}
+
 export interface VideoGenerationResult {
   success: boolean
   videoUrl?: string
@@ -23,30 +43,41 @@ async function generateWithRunwayML(options: VideoGenerationOptions): Promise<Vi
   try {
     console.log('Starting RunwayML video generation with image:', options.imageUrl)
     
-    // Check if we have a proper URL (not a blob URL)
-    if (options.imageUrl.startsWith('blob:')) {
-      console.warn('Cannot use blob URL with RunwayML API, need public URL')
+    // Validate image first
+    const validation = await validateImageForAI(options.imageUrl)
+    if (!validation.valid) {
       return {
         success: false,
-        error: 'Image must be uploaded to cloud storage first'
+        error: validation.error || 'Image validation failed'
+      }
+    }
+    
+    // Check if we have a base64 image (starts with data:image/) or a public URL
+    if (!options.imageUrl.startsWith('data:image/') && !options.imageUrl.startsWith('http')) {
+      console.warn('RunwayML API requires base64 image or public URL, got:', options.imageUrl.substring(0, 50))
+      return {
+        success: false,
+        error: 'Image must be in base64 format for API processing'
       }
     }
 
     const requestData = {
-      model: 'gen3a_turbo',
-      prompt_image: options.imageUrl,
-      prompt_text: options.prompt,
-      duration: options.duration || 5,
-      watermark: false,
-      enhance_prompt: true
+      model: env.RUNWAY_USE_GEN4 ? 'gen4_turbo' : 'gen3a_turbo',
+      promptImage: options.imageUrl,
+      promptText: options.prompt,
+      duration: options.duration || 10,
+      ratio: "1280:720",
+      seed: Math.floor(Math.random() * 2147483647),
+      ...(env.RUNWAY_EXPLORE_MODE && { exploreMode: true })
     }
 
     console.log('RunwayML request data:', requestData)
 
-    const response = await axios.post('https://api.runwayml.com/v1/image_to_video', requestData, {
+    const response = await axios.post('https://api.dev.runwayml.com/v1/image_to_video', requestData, {
       headers: {
         'Authorization': `Bearer ${env.RUNWAYML_API_KEY}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-Runway-Version': '2024-11-06'
       },
       timeout: 30000
     })
@@ -106,9 +137,10 @@ async function generateWithRunwayML(options: VideoGenerationOptions): Promise<Vi
 // Check RunwayML job status
 async function checkRunwayMLStatus(jobId: string): Promise<VideoGenerationResult> {
   try {
-    const response = await axios.get(`https://api.runwayml.com/v1/tasks/${jobId}`, {
+    const response = await axios.get(`https://api.dev.runwayml.com/v1/tasks/${jobId}`, {
       headers: {
-        'Authorization': `Bearer ${env.RUNWAYML_API_KEY}`
+        'Authorization': `Bearer ${env.RUNWAYML_API_KEY}`,
+        'X-Runway-Version': '2024-11-06'
       }
     })
 
@@ -147,12 +179,21 @@ async function generateWithLuma(options: VideoGenerationOptions): Promise<VideoG
   try {
     console.log('Starting Luma AI video generation with image:', options.imageUrl)
     
-    // Check if we have a proper URL (not a blob URL)
-    if (options.imageUrl.startsWith('blob:')) {
-      console.warn('Cannot use blob URL with Luma AI, need public URL')
+    // Validate image first
+    const validation = await validateImageForAI(options.imageUrl)
+    if (!validation.valid) {
       return {
         success: false,
-        error: 'Image must be uploaded to cloud storage first'
+        error: validation.error || 'Image validation failed'
+      }
+    }
+    
+    // Check if we have a base64 image or public URL
+    if (!options.imageUrl.startsWith('data:image/') && !options.imageUrl.startsWith('http')) {
+      console.warn('Luma AI requires base64 image or public URL, got:', options.imageUrl.substring(0, 50))
+      return {
+        success: false,
+        error: 'Image must be in base64 format for API processing'
       }
     }
 
@@ -165,7 +206,8 @@ async function generateWithLuma(options: VideoGenerationOptions): Promise<VideoG
         }
       },
       aspect_ratio: "1:1",
-      loop: false
+      loop: false,
+      camera_motion: "static"
     }
 
     console.log('Luma AI request data:', requestData)
@@ -221,14 +263,14 @@ async function generateWithLuma(options: VideoGenerationOptions): Promise<VideoG
 // Create optimized prompts for talking pets
 function createTalkingPetPrompt(dialogue: string): string {
   const basePrompts = [
-    "A pet speaking and moving its mouth naturally, realistic lip sync, talking animation, looking directly at camera",
-    "Animal opening and closing mouth while speaking, natural head movements, expressive facial animation",
-    "Pet with animated mouth movements, realistic talking motion, slight head bobbing, engaging eye contact",
-    "Talking animal with synchronized lip movements, natural speaking animation, realistic mouth articulation"
+    "Dog talking with pronounced mouth movements, clear lip synchronization, animated jaw opening and closing, expressive facial expressions, direct eye contact with camera, natural head movements and gestures while speaking continuously",
+    "Pet speaking with exaggerated mouth articulation, visible jaw movements, animated tongue movements, expressive eyes that blink and focus, head tilts and nods throughout the conversation, continuous talking motion",
+    "Talking dog with dramatic lip movements, wide mouth opening for speech, realistic jaw articulation, engaging eye contact, natural breathing patterns, expressive eyebrow movements, sustained speaking animation",
+    "Dog conversing with dynamic mouth movements, clear speech articulation, animated facial muscles, direct viewer engagement, natural head gestures, blinking eyes, continuous talking behavior throughout the video"
   ]
   
   const randomPrompt = basePrompts[Math.floor(Math.random() * basePrompts.length)]
-  return `${randomPrompt}. The pet is saying: "${dialogue.substring(0, 100)}..."`
+  return `${randomPrompt}. High quality, realistic talking animation, 10-second continuous speaking performance, professional pet portrait video with sustained dialogue.`
 }
 
 // Main video generation function with fallback providers
@@ -244,19 +286,41 @@ export async function generateTalkingPetVideo(options: VideoGenerationOptions): 
   // Try providers in order of preference
   if (env.RUNWAYML_API_KEY) {
     console.log('Attempting video generation with RunwayML...')
+    console.log('RunwayML API Key present:', !!env.RUNWAYML_API_KEY)
+    console.log('Image URL for RunwayML:', enhancedOptions.imageUrl.substring(0, 50) + '...')
+    
     const result = await generateWithRunwayML(enhancedOptions)
+    console.log('RunwayML result:', { success: result.success, error: result.error })
+    
     if (result.success) return { ...result, provider: 'runwayml' }
+    else console.log('RunwayML failed, trying Luma AI...')
   }
 
   if (env.LUMA_API_KEY) {
     console.log('Attempting video generation with Luma AI...')
+    console.log('Luma API Key present:', !!env.LUMA_API_KEY)
+    console.log('Image URL for Luma:', enhancedOptions.imageUrl.substring(0, 50) + '...')
+    
     const result = await generateWithLuma(enhancedOptions)
+    console.log('Luma AI result:', { success: result.success, error: result.error })
+    
     if (result.success) return { ...result, provider: 'luma' }
+    else console.log('Luma AI failed, falling back to demo...')
   }
 
-  // If no providers available or all failed due to blob URLs, provide demo mode
+  // If all providers failed, check why and provide appropriate fallback
+  console.log('All AI providers failed or unavailable')
+  console.log('Available providers:')
+  console.log('- RunwayML:', !!env.RUNWAYML_API_KEY)
+  console.log('- Luma AI:', !!env.LUMA_API_KEY)
+  console.log('Image URL type:', 
+    enhancedOptions.imageUrl.startsWith('data:image/') ? 'base64' :
+    enhancedOptions.imageUrl.startsWith('http') ? 'public' :
+    enhancedOptions.imageUrl.startsWith('blob:') ? 'blob' : 'unknown'
+  )
+  
   if (enhancedOptions.imageUrl.startsWith('blob:')) {
-    console.log('Blob URL detected, starting demo mode...')
+    console.log('🎭 Starting demo mode - blob URL detected (image not converted to base64)')
     
     // Demo mode: simulate video generation process
     await new Promise(resolve => setTimeout(resolve, 2000))
@@ -269,9 +333,18 @@ export async function generateTalkingPetVideo(options: VideoGenerationOptions): 
     }
   }
 
-  return {
-    success: false,
-    error: 'No AI video generation service available. Please add API keys for RunwayML, Luma AI, or Pika Labs.'
+  // If we have a public URL but all services failed, provide a more specific error
+  const hasProviders = env.RUNWAYML_API_KEY || env.LUMA_API_KEY
+  if (!hasProviders) {
+    return {
+      success: false,
+      error: 'No AI video generation service configured. Please add API keys for RunwayML or Luma AI.'
+    }
+  } else {
+    return {
+      success: false,
+      error: 'All AI video generation services failed. Please check API keys and try again.'
+    }
   }
 }
 

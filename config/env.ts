@@ -26,6 +26,10 @@ export const env = {
   PIKALABS_API_KEY: getOptionalEnv('PIKALABS_API_KEY', ''),
   LUMA_API_KEY: getOptionalEnv('LUMA_API_KEY', ''),
   
+  // RunwayML Gen-4 settings
+  RUNWAY_USE_GEN4: getOptionalEnv('RUNWAY_USE_GEN4', 'true') === 'true',
+  RUNWAY_EXPLORE_MODE: getOptionalEnv('RUNWAY_EXPLORE_MODE', 'false') === 'true',
+  
   // Feature flags
   ENABLE_AUTH: getOptionalEnv('ENABLE_AUTH', 'false') === 'true',
   ENABLE_GALLERY: getOptionalEnv('ENABLE_GALLERY', 'false') === 'true',

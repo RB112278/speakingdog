@@ -31,27 +31,61 @@ export async function uploadImageToSupabase(file: File): Promise<UploadResult> {
 
     console.log('Attempting to upload to Supabase:', filePath)
     
+    // First, let's try to list buckets to see what's available
+    const { data: buckets, error: bucketError } = await supabase.storage.listBuckets()
+    console.log('Available buckets:', buckets?.map(b => b.name) || 'none')
+    
+    if (bucketError) {
+      console.error('Error listing buckets:', bucketError)
+      return {
+        success: false,
+        error: `Cannot access Supabase storage: ${bucketError.message}`
+      }
+    }
+    
+    // Try to find an existing bucket or provide instructions
+    let bucketName = 'speaking-dog'
+    
+    if (!buckets || buckets.length === 0) {
+      console.error('No storage buckets found in Supabase project')
+      return {
+        success: false,
+        error: 'No storage buckets found. Please create a bucket named "speaking-dog" in your Supabase Dashboard → Storage → Buckets (make it public).'
+      }
+    }
+    
+    // If speaking-dog bucket doesn't exist, use the first available bucket
+    if (!buckets.some(b => b.name === bucketName)) {
+      bucketName = buckets[0].name
+      console.log(`Using existing bucket: ${bucketName} (speaking-dog not found)`)
+    } else {
+      console.log(`Using speaking-dog bucket`)
+    }
+    
+    console.log(`Uploading to bucket: ${bucketName}`)
     const { data, error } = await supabase.storage
-      .from('speaking-dog')
+      .from(bucketName)
       .upload(filePath, file, {
         cacheControl: '3600',
         upsert: false
       })
-      
-    console.log('Supabase upload result:', { data, error })
-
+    
+    console.log('Upload result:', { success: !error, error: error?.message })
+    
     if (error) {
-      console.error('Supabase upload error:', error)
+      console.error('Upload error:', error)
       return {
         success: false,
         error: `Upload failed: ${error.message}`
       }
     }
-
+    
     const { data: { publicUrl } } = supabase.storage
-      .from('speaking-dog')
+      .from(bucketName)
       .getPublicUrl(filePath)
-
+    
+    console.log('Generated public URL:', publicUrl)
+    
     return {
       success: true,
       url: publicUrl

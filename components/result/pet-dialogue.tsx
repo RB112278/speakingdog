@@ -94,7 +94,7 @@ export function PetDialogue({ imageUrl, dialogue, onStartOver }: PetDialogueProp
           <div className="text-2xl">💭</div>
           <div className="flex-1">
             <p className="text-gray-800 leading-relaxed font-medium mb-4">
-              "{dialogue}"
+              &ldquo;{dialogue}&rdquo;
             </p>
             
             {/* Audio Player - only show in animation mode */}

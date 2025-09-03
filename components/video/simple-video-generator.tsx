@@ -213,7 +213,7 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
                 <div className="text-center mb-6">
                   <h3 className="text-white text-lg font-bold mb-2">Ready to create your speaking dog video?</h3>
                   <p className="text-white/80 text-sm">AI will make your dog appear to speak naturally!</p>
-                  <p className="text-white/60 text-xs mt-2">⏱️ Processing takes 30-120 seconds</p>
+                  <p className="text-white/60 text-xs mt-2">⏱️ Processing takes 60-180 seconds for 10s video</p>
                 </div>
                 
                 <button
@@ -262,7 +262,7 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
                 </p>
                 {!statusMessage.includes('failed') && !statusMessage.includes('error') ? (
                   <p className="text-center text-xs text-gray-300 px-4">
-                    ⏳ Please wait - this usually takes 30-120 seconds
+                    ⏳ Please wait - this usually takes 60-180 seconds for better quality
                   </p>
                 ) : (
                   <p className="text-center text-xs text-red-300 px-4">

@@ -38,7 +38,7 @@ export function UploadZone({ onFileSelect, onCameraCapture }: UploadZoneProps) {
   const handleCameraClick = async () => {
     try {
       // First try to use the camera API if available
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
         // For now, we'll still use the file input but with better camera access
         if (cameraInputRef.current) {
           cameraInputRef.current.click()

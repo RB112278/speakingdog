@@ -1,7 +1,7 @@
-import { ElevenLabsAPI } from '@elevenlabs/elevenlabs-js'
+import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { env } from '@/config/env'
 
-const elevenlabs = new ElevenLabsAPI({
+const elevenlabs = new ElevenLabsClient({
   apiKey: env.ELEVENLABS_API_KEY,
 })
 
@@ -11,20 +11,41 @@ export async function generatePetVoice(text: string, petType: 'dog' | 'cat' | 'a
     const voiceId = getVoiceForPetType(petType)
     
     const response = await elevenlabs.textToSpeech.convert(voiceId, {
-      optimize_streaming_latency: "0",
-      output_format: "mp3_22050_32",
+      optimizeStreamingLatency: 0,
+      outputFormat: "mp3_22050_32",
       text,
-      voice_settings: {
-        similarity_boost: 0.8,
+      voiceSettings: {
+        similarityBoost: 0.8,
         stability: 0.7,
         style: 0.3,
-        use_speaker_boost: true
+        useSpeakerBoost: true
       }
     })
 
-    // Convert the response to ArrayBuffer
-    const audioBuffer = await response.arrayBuffer()
-    return audioBuffer
+    // Convert the readable stream to ArrayBuffer
+    const reader = response.getReader()
+    const chunks: Uint8Array[] = []
+    let done = false
+    
+    while (!done) {
+      const { value, done: streamDone } = await reader.read()
+      done = streamDone
+      if (value) {
+        chunks.push(value)
+      }
+    }
+    
+    // Combine all chunks into a single ArrayBuffer
+    const totalLength = chunks.reduce((acc, chunk) => acc + chunk.length, 0)
+    const combined = new Uint8Array(totalLength)
+    let offset = 0
+    
+    for (const chunk of chunks) {
+      combined.set(chunk, offset)
+      offset += chunk.length
+    }
+    
+    return combined.buffer
   } catch (error) {
     console.error('ElevenLabs error:', error)
     throw new Error('Failed to generate voice audio')

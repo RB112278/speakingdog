@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { UploadZone } from '@/components/upload/upload-zone'
 import { SimpleVideoGenerator } from '@/components/video/simple-video-generator'
 import { saveToGallery, type GalleryPhoto } from '@/lib/storage/gallery'
-import { uploadImageToSupabase } from '@/lib/storage/supabase-upload'
 
 export default function Home() {
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null)
@@ -16,26 +15,39 @@ export default function Home() {
       // Convert file to data URL for immediate use
       const dataUrl = URL.createObjectURL(file)
       
-      // Try to upload to Supabase for external AI services (optional)
-      let publicUrl: string | undefined
+      // Convert to base64 for AI APIs (no cloud storage needed!)
+      let base64Url: string | undefined
       try {
-        const uploadResult = await uploadImageToSupabase(file)
-        if (uploadResult.success) {
-          publicUrl = uploadResult.url
-        } else {
-          console.warn('Failed to upload to Supabase:', uploadResult.error)
-        }
-      } catch (uploadError) {
-        console.warn('Supabase upload error:', uploadError)
+        console.log('Converting image to base64 for AI APIs...')
+        base64Url = await fileToBase64(file)
+        console.log('✅ Base64 conversion successful')
+      } catch (base64Error) {
+        console.warn('❌ Base64 conversion failed:', base64Error)
       }
       
-      // Save to gallery with both local and public URLs
-      const galleryPhoto = saveToGallery(file, dataUrl, publicUrl)
+      // Save to gallery with both local and base64 URLs
+      const galleryPhoto = saveToGallery(file, dataUrl, base64Url)
       setSelectedPhoto(galleryPhoto)
     } catch (error) {
       console.error('Error handling file selection:', error)
       alert('Failed to process photo. Please try again.')
     }
+  }
+  
+  // Helper function to convert file to base64
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result)
+        } else {
+          reject(new Error('Failed to convert file to base64'))
+        }
+      }
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
   }
 
   const handleBackToCamera = () => {
