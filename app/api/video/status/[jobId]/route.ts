@@ -7,7 +7,7 @@ export async function GET(
 ) {
   try {
     const jobId = params.jobId
-    const provider = request.nextUrl.searchParams.get('provider') as 'runwayml' | 'luma' | 'pika' | 'demo' || 'runwayml'
+    const provider = request.nextUrl.searchParams.get('provider') as 'runwayml' | 'luma' | 'pika' | 'demo' | 'runwayml-enhanced' || 'runwayml'
 
     if (!jobId) {
       return NextResponse.json(

@@ -15,13 +15,15 @@ export async function generatePetDialogue(imageUrl: string): Promise<string> {
           content: [
             {
               type: "text",
-              text: `Look at this pet photo and generate a hilarious, witty dialogue as if the pet is speaking directly to their human. Make it funny, relatable, and capture what the pet might actually be thinking. Keep it conversational and under 100 words. Be creative and use the pet's expression and situation in the photo.
+              text: `Look at this pet photo and generate a hilarious, witty dialogue as if the pet is speaking directly to their human. Make it funny, relatable, and capture what the pet might actually be thinking. 
 
-Examples of the style I want:
-- "Seriously, Karen? Another photo? I'm literally just sitting here thinking about treats and you're treating me like I'm some kind of supermodel. Can we speed this up? My bowl has been empty for like... 3 whole minutes."
-- "Oh great, you caught me in my 'resting dog face' again. Yes, I'm judging your life choices. No, I don't want to go for a walk right now. Yes, I ate your sock. No regrets."
+IMPORTANT: Keep it VERY SHORT - maximum 150 characters total (about 2-3 short sentences). This will be used for AI video generation that works better with concise prompts.
 
-Make it unique to this specific pet and photo!`
+Examples of the RIGHT LENGTH:
+- "Oh great, another photo session? I was literally just thinking about napping. Can we speed this up?"
+- "Yes, I see the treats behind you. No, staring at me won't make me forget. Pay up, human."
+
+Make it unique to this specific pet and photo, but KEEP IT SHORT!`
             },
             {
               type: "image_url",
@@ -32,7 +34,7 @@ Make it unique to this specific pet and photo!`
           ],
         },
       ],
-      max_tokens: 200,
+      max_tokens: 100,
     })
 
     const dialogue = response.choices[0]?.message?.content?.trim()

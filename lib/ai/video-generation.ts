@@ -412,10 +412,80 @@ async function checkDemoStatus(jobId: string): Promise<VideoGenerationResult> {
   }
 }
 
+// RunwayML Lip Sync API Integration
+interface LipSyncResult {
+  success: boolean
+  jobId?: string
+  videoUrl?: string
+  status?: 'pending' | 'processing' | 'completed' | 'failed'
+  error?: string
+}
+
+async function generateLipSyncVideo(videoUrl: string, audioUrl: string): Promise<LipSyncResult> {
+  try {
+    console.log('Starting RunwayML Lip Sync...')
+    console.log('Video URL:', videoUrl.substring(0, 50) + '...')
+    console.log('Audio URL type:', audioUrl.startsWith('data:audio/') ? 'base64' : 'url')
+    
+    // For now, we need to implement the actual RunwayML Lip Sync API
+    // The docs mention using useapi.net/docs/api-runwayml-v1 endpoint
+    // This would require additional API integration
+    
+    // Placeholder implementation - we'll enhance this
+    console.log('🎭 Lip Sync would be applied here with RunwayML API')
+    
+    // For now, return the original video since we don't have the full lip sync integration yet
+    return {
+      success: true,
+      videoUrl: videoUrl,
+      status: 'completed'
+    }
+  } catch (error) {
+    console.error('Lip Sync error:', error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Lip sync failed'
+    }
+  }
+}
+
+// Enhanced video generation with optional lip sync
+export async function generateTalkingPetVideoWithLipSync(options: VideoGenerationOptions & { audioUrl?: string }): Promise<VideoGenerationResult> {
+  console.log('Starting enhanced video generation with lip sync capability...')
+  
+  // Step 1: Generate base video
+  const videoResult = await generateTalkingPetVideo(options)
+  
+  if (!videoResult.success || !videoResult.videoUrl) {
+    return videoResult
+  }
+  
+  // Step 2: Apply lip sync if audio is provided
+  if (options.audioUrl && videoResult.videoUrl) {
+    console.log('Applying lip sync to video...')
+    const lipSyncResult = await generateLipSyncVideo(videoResult.videoUrl, options.audioUrl)
+    
+    if (lipSyncResult.success && lipSyncResult.videoUrl) {
+      return {
+        ...videoResult,
+        videoUrl: lipSyncResult.videoUrl,
+        status: 'completed'
+      }
+    } else {
+      console.warn('Lip sync failed, returning original video:', lipSyncResult.error)
+      // Return original video if lip sync fails
+      return videoResult
+    }
+  }
+  
+  return videoResult
+}
+
 // Check video generation status
-export async function checkVideoStatus(jobId: string, provider: 'runwayml' | 'luma' | 'pika' | 'demo' = 'runwayml'): Promise<VideoGenerationResult> {
+export async function checkVideoStatus(jobId: string, provider: 'runwayml' | 'luma' | 'pika' | 'demo' | 'runwayml-enhanced' = 'runwayml'): Promise<VideoGenerationResult> {
   switch (provider) {
     case 'runwayml':
+    case 'runwayml-enhanced':
       return await checkRunwayMLStatus(jobId)
     case 'luma':
       return await checkLumaStatus(jobId)

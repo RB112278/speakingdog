@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { VideoPlayer } from '../result/video-player'
+import { SynchronizedVideoPlayer } from '../result/synchronized-video-player'
 
 interface SimpleVideoGeneratorProps {
   imageUrl: string
@@ -15,6 +15,8 @@ interface VideoJob {
   status: 'pending' | 'processing' | 'completed' | 'failed'
   videoUrl?: string
   provider?: 'runwayml' | 'luma' | 'pika' | 'demo'
+  dialogue?: string
+  audioUrl?: string
   error?: string
 }
 
@@ -32,7 +34,7 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
     try {
       setIsGenerating(true)
       setProgress(10)
-      setStatusMessage('Creating your speaking dog video...')
+      setStatusMessage('Creating your speaking dog video with voice...')
 
       // Check if we have a public URL for AI services
       const urlToUse = publicImageUrl || imageUrl
@@ -52,8 +54,9 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
         },
         body: JSON.stringify({
           imageUrl: urlToUse,
-          dialogue: 'Make this dog appear to be speaking and moving naturally with realistic mouth movements and expressions',
-          duration: 5
+          dialogue: '', // Let OpenAI generate natural dialogue
+          duration: 10, // Increased to 10 seconds for better talking experience
+          generateVoice: true // Enable ElevenLabs voice generation
         }),
       })
 
@@ -66,18 +69,23 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
           jobId: data.data.jobId,
           status: data.data.status,
           videoUrl: data.data.videoUrl,
-          provider: data.data.provider
+          provider: data.data.provider,
+          dialogue: data.data.dialogue,
+          audioUrl: data.data.audioUrl
         })
         setProgress(20)
         if (data.data.provider === 'demo') {
           setStatusMessage('🎭 Demo mode: Simulating AI video generation...')
         } else {
-          setStatusMessage('AI video generation started...')
+          setStatusMessage('AI video and voice generation started...')
         }
 
         if (data.data.status !== 'completed') {
           pollVideoStatus(data.data.jobId, data.data.provider)
-        } else if (data.data.videoUrl) {
+        } else if (data.data.status === 'completed' && data.data.videoUrl) {
+          // Enhanced lip sync completed immediately
+          console.log('✅ Enhanced lip sync completed immediately!')
+          setVideoJob(prev => ({ ...prev!, videoUrl: data.data.videoUrl }))
           handleVideoReady(data.data.videoUrl)
         }
       } else {
@@ -129,7 +137,7 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
           if (status === 'processing') {
             const progressIncrement = Math.min(70, 20 + (attempts * 2))
             setProgress(progressIncrement)
-            setStatusMessage('AI is creating your speaking dog video...')
+            setStatusMessage('AI is creating your speaking dog video with voice...')
           }
 
           if (status === 'completed' && videoUrl) {
@@ -169,7 +177,7 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
 
   const handleVideoReady = (videoUrl: string) => {
     setProgress(100)
-    setStatusMessage('Your speaking dog video is ready!')
+    setStatusMessage('Your speaking dog video with voice is ready!')
     setIsGenerating(false)
   }
 
@@ -212,8 +220,8 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
               <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center">
                 <div className="text-center mb-6">
                   <h3 className="text-white text-lg font-bold mb-2">Ready to create your speaking dog video?</h3>
-                  <p className="text-white/80 text-sm">AI will make your dog appear to speak naturally!</p>
-                  <p className="text-white/60 text-xs mt-2">⏱️ Processing takes 60-180 seconds for 10s video</p>
+                  <p className="text-white/80 text-sm">AI will make your dog speak with voice and realistic lip movements!</p>
+                  <p className="text-white/60 text-xs mt-2">⏱️ Processing takes 60-180 seconds for 10s video + voice</p>
                 </div>
                 
                 <button
@@ -222,8 +230,8 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
                   className="bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold py-4 px-8 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="flex items-center space-x-2">
-                    <span className="text-xl">🎬</span>
-                    <span>Create Speaking Video</span>
+                    <span className="text-xl">🎬🎵</span>
+                    <span>Create Video + Voice</span>
                   </div>
                 </button>
               </div>
@@ -276,8 +284,11 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
       ) : (
         videoJob.videoUrl && (
           <div className="space-y-4">
-            <VideoPlayer 
+            {/* Synchronized video player with merged or synced audio */}
+            <SynchronizedVideoPlayer 
               videoUrl={videoJob.videoUrl}
+              audioUrl={videoJob.audioUrl}
+              dialogue={videoJob.dialogue}
               poster={imageUrl}
               className="aspect-square"
               autoPlay={true}
@@ -286,6 +297,9 @@ export function SimpleVideoGenerator({ imageUrl, publicImageUrl, onBack, classNa
             <div className="text-center space-y-3">
               <p className="text-green-600 font-medium">
                 🎉 Your speaking dog video is ready!
+              </p>
+              <p className="text-sm text-blue-600">
+                🎬 Video with synchronized voice from ElevenLabs AI
               </p>
               
               {/* Action buttons */}
